@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  @@map("UserRole")
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  @@map("TransactionType")
+}
+
+model User {
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String        @db.VarChar(100)
+  email        String        @unique @db.VarChar(255)
+  passwordHash String        @map("password_hash")
+  role         UserRole      @default(USER)
+  isVip        Boolean       @default(false) @map("is_vip")
+  vipExpiresAt DateTime?     @map("vip_expires_at") @db.Timestamptz
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  transactions Transaction[]
+  products     Product[]
+  sales        Sale[]
+  store        StoreSettings?
+  recaps       DailyRecap[]
+  budgets      Budget[]
+  savingsGoals SavingsGoal[]
+  activityLogs ActivityLog[]
+  migrationReceipts MigrationReceipt[]
+  @@map("users")
+}
+
+model Transaction {
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String          @map("user_id") @db.Uuid
+  type            TransactionType
+  title           String          @db.VarChar(120)
+  amount          Decimal         @db.Decimal(14,2)
+  category        String          @db.VarChar(80)
+  transactionDate DateTime        @default(now()) @map("transaction_date") @db.Timestamptz
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, transactionDate])
+  @@map("transactions")
+}
+
+model Product {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @db.VarChar(120)
+  price     Decimal  @db.Decimal(14,2)
+  stock     Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  saleItems SaleItem[]
+  @@index([userId])
+  @@map("products")
+}
+
+model Sale {
+  id      String     @id @default(uuid()) @db.Uuid
+  userId  String     @map("user_id") @db.Uuid
+  total   Decimal    @db.Decimal(14,2)
+  soldAt  DateTime   @default(now()) @map("sold_at") @db.Timestamptz
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items   SaleItem[]
+  @@index([userId, soldAt])
+  @@map("sales")
+}
+
+model SaleItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  saleId      String  @map("sale_id") @db.Uuid
+  productId   String  @map("product_id") @db.Uuid
+  productName String  @map("product_name") @db.VarChar(120)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(14,2)
+  quantity    Int
+  subtotal    Decimal @db.Decimal(14,2)
+  sale        Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product     Product @relation(fields: [productId], references: [id])
+  @@map("sale_items")
+}
+
+model StoreSettings {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @unique @map("user_id") @db.Uuid
+  storeName   String   @default("Toko Saya") @map("store_name") @db.VarChar(120)
+  closingTime String   @default("21:00") @map("closing_time") @db.VarChar(5)
+  timezone    String   @default("Asia/Jakarta") @db.VarChar(80)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("store_settings")
+}
+
+model DailyRecap {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  recapDate   DateTime @map("recap_date") @db.Date
+  totalRevenue Decimal @default(0) @map("total_revenue") @db.Decimal(14,2)
+  itemsSold   Int      @default(0) @map("items_sold")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, recapDate])
+  @@map("daily_recaps")
+}
+
+model Budget {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @db.VarChar(120)
+  category  String   @db.VarChar(80)
+  amount    Decimal  @db.Decimal(14,2)
+  period    String   @default("MONTHLY") @db.VarChar(10)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@map("budgets")
+}
+
+model SavingsGoal {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  name         String    @db.VarChar(120)
+  targetAmount Decimal   @map("target_amount") @db.Decimal(14,2)
+  savedAmount  Decimal   @default(0) @map("saved_amount") @db.Decimal(14,2)
+  targetDate   DateTime? @map("target_date") @db.Date
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@map("savings_goals")
+}
+
+
+model ActivityLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  action      String   @db.VarChar(40)
+  entity      String   @db.VarChar(60)
+  entityId    String?  @map("entity_id") @db.VarChar(100)
+  description String   @db.VarChar(255)
+  beforeData  Json?    @map("before_data")
+  afterData   Json?    @map("after_data")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+  @@map("activity_logs")
+}
+
+
+model MigrationReceipt {
+  id        String   @id @default(uuid()) @db.Uuid
+  sessionId String   @unique @map("session_id") @db.VarChar(100)
+  email     String   @db.VarChar(255)
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("migration_receipts")
+}
